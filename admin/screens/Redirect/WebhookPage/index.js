@@ -26,7 +26,6 @@ const WebhookPage = () => {
   const toggleNotification = useNotification();
 
   const [url, setUrl] = useState('');
-  const [branch, setBranch] = useState('' );
   const [headers, setHeaders] = useState([{ key: '', value: '' }]);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -36,7 +35,6 @@ const WebhookPage = () => {
         setUrl(data.url || '');
         const loadedHeaders = Array.isArray(data.headers) ? data.headers : [];
         setHeaders(loadedHeaders.length > 0 ? loadedHeaders : [{ key: '', value: '' }]);
-        setBranch(data.branch);
     }
   };
 
@@ -75,7 +73,6 @@ const WebhookPage = () => {
       const response = await post(`/${pluginId}/webhook`, {
           url: url.trim(),
           headers: compactHeaders,
-          branch: branch.trim(),
       });
       
       // Check if the request was successful (2xx status code, including 204 No Content)
@@ -171,14 +168,13 @@ const WebhookPage = () => {
               </Link>
             </GridItem>
             <GridItem col={12} s={12}>
-              <TextInput
-                name="webHookbody"
-                label={formatMessage({ id: 'redirects.webhook.branch', defaultMessage: 'Branch' })}
-                placeholder="place branch..."
-                value={branch}
-                onChange={(e) => setBranch(e.target.value)}
-                required
-              />
+              <Typography variant="pi" textColor="neutral600">
+                {formatMessage({
+                  id: "redirects.webhook.branchAuto",
+                  defaultMessage:
+                    "La rama de despliegue la resuelve el CI del landing (DEV → feature/* más reciente, STG → release/* más reciente, PROD → main). Al revalidar se envía ref: auto.",
+                })}
+              </Typography>
             </GridItem>
           </Grid>
         </Box>

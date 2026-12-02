@@ -206,7 +206,7 @@ module.exports = ({ strapi }) => ({
      * Save webhook configuration (POST)
      */
   saveWebhook: async (body) => {
-    const { url, headers, branch } = body || {};
+    const { url, headers } = body || {};
 
     // ✅ Validar que se hayan enviado parámetros
     if (!url && !headers) {
@@ -265,7 +265,7 @@ module.exports = ({ strapi }) => ({
           details: { type: "MASKED_HEADER_WITHOUT_VALUE" },
         });
       }
-      const config = { url: url.trim(), headers: headersFinales, branch: branch.trim() };
+      const config = { url: url.trim(), headers: headersFinales };
       await store.set({ key: "webhookConfig", value: config });
 
       return { ok: true, message: "Configuración del webhook guardada correctamente" };
@@ -310,8 +310,6 @@ module.exports = ({ strapi }) => ({
     
     const url = config.url ? config.url.trim() : '';
     const headersList = Array.isArray(config.headers) ? config.headers : [];
-    const branch = config.branch;
-
     if (!url) {
       throw new (getApplicationError())('Webhook URL not configured', { 
         status: 400,
@@ -328,13 +326,6 @@ module.exports = ({ strapi }) => ({
       });
     }
 
-    if (!branch) {
-        throw new (getApplicationError())('Webhook BRANCH not configured', {
-            status: 400,
-            details: { type: 'WEBHOOK_NOT_CONFIGURED_BRANCH' }
-        });
-    }
-
     const headersObj = headersList.reduce((acc, cur) => {
       if (cur && cur.key && cur.key.trim()) {
         acc[cur.key.trim()] = cur.value || '';
@@ -343,7 +334,7 @@ module.exports = ({ strapi }) => ({
     }, {});
 
     try {
-      const result = await sendWebhookRequest(url, headersObj, branch);
+      const result = await sendWebhookRequest(url, headersObj, "auto");
       return { ok: true, result };
     } catch (error) {
       if (error instanceof getApplicationError()) throw error;
