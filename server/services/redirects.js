@@ -82,8 +82,6 @@ const obtenerDefaultBranch = async (dispatch, headers) => {
       redirect: 'manual',
     });
 
-    clearTimeout(timeout);
-
     if (response.status < 200 || response.status >= 300) {
       const errorText = await response.text();
       throw new (getApplicationError())(
@@ -108,8 +106,6 @@ const obtenerDefaultBranch = async (dispatch, headers) => {
     }
     return branch;
   } catch (error) {
-    clearTimeout(timeout);
-
     if (error instanceof getApplicationError()) throw error;
 
     if (error.name === 'AbortError') {
@@ -126,6 +122,8 @@ const obtenerDefaultBranch = async (dispatch, headers) => {
         details: { type: 'WEBHOOK_DEFAULT_BRANCH', originalError: error.message },
       },
     );
+  } finally {
+    clearTimeout(timeout);
   }
 };
 
