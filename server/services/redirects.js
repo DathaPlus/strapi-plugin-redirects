@@ -1,12 +1,23 @@
 const { validateRedirect } = require('../helpers/redirectValidationHelper');
 const { enmascararHeaders, fusionarHeaders, validarUrlWebhook, mismoOrigen } = require('../helpers/webhookHeaders');
+const {
+  parsearDispatchUrl,
+  armarCuerpoWebhook,
+  urlRepoGithub,
+} = require('../helpers/githubDispatch');
 
 /** Lazy: permite `require('./strapi-server.js')` sin instalar peer de Strapi. */
 function getApplicationError() {
   return require('@strapi/utils').errors.ApplicationError;
 }
 
-const sendWebhookRequest = async (url, headers, branch) => {
+/**
+ * POST al webhook con el body ya armado (no recibe rama suelta).
+ * @param {string} url
+ * @param {Record<string, string>} headers
+ * @param {object} body
+ */
+const sendWebhookRequest = async (url, headers, body) => {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 30000); // 30s timeout
 
@@ -14,7 +25,7 @@ const sendWebhookRequest = async (url, headers, branch) => {
     const response = await fetch(url, {
       method: 'POST',
       headers,
-      body: branch ? JSON.stringify({ ref: branch }) : undefined,
+      body: body ? JSON.stringify(body) : undefined,
       signal: controller.signal,
       // No seguir redirecciones: los headers (token) solo van al destino configurado; un 3xx es error.
       redirect: 'manual',
@@ -49,6 +60,72 @@ const sendWebhookRequest = async (url, headers, branch) => {
       status: 500,
       details: { type: 'WEBHOOK_REQUEST_FAILED', originalError: error.message },
     });
+  }
+};
+
+/**
+ * GET a la API de repos de GitHub para leer default_branch.
+ * Mismos headers, timeout 30s y redirect manual que el POST del webhook.
+ * @param {{ owner: string, repo: string }} dispatch
+ * @param {Record<string, string>} headers
+ * @returns {Promise<string>}
+ */
+const obtenerDefaultBranch = async (dispatch, headers) => {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 30000);
+
+  try {
+    const response = await fetch(urlRepoGithub(dispatch), {
+      method: 'GET',
+      headers,
+      signal: controller.signal,
+      redirect: 'manual',
+    });
+
+    clearTimeout(timeout);
+
+    if (response.status < 200 || response.status >= 300) {
+      const errorText = await response.text();
+      throw new (getApplicationError())(
+        `No se pudo obtener la rama por defecto del repo ${dispatch.owner}/${dispatch.repo}`,
+        {
+          status: response.status,
+          details: { type: 'WEBHOOK_DEFAULT_BRANCH', body: errorText },
+        },
+      );
+    }
+
+    const data = await response.json();
+    const branch = data && typeof data.default_branch === 'string' ? data.default_branch.trim() : '';
+    if (!branch) {
+      throw new (getApplicationError())(
+        `El repo ${dispatch.owner}/${dispatch.repo} no devolvió default_branch`,
+        {
+          status: 502,
+          details: { type: 'WEBHOOK_DEFAULT_BRANCH' },
+        },
+      );
+    }
+    return branch;
+  } catch (error) {
+    clearTimeout(timeout);
+
+    if (error instanceof getApplicationError()) throw error;
+
+    if (error.name === 'AbortError') {
+      throw new (getApplicationError())('Timeout al obtener la rama por defecto de GitHub', {
+        status: 408,
+        details: { type: 'WEBHOOK_DEFAULT_BRANCH' },
+      });
+    }
+
+    throw new (getApplicationError())(
+      `No se pudo obtener la rama por defecto: ${error.message}`,
+      {
+        status: 500,
+        details: { type: 'WEBHOOK_DEFAULT_BRANCH', originalError: error.message },
+      },
+    );
   }
 };
 
@@ -334,7 +411,16 @@ module.exports = ({ strapi }) => ({
     }, {});
 
     try {
-      const result = await sendWebhookRequest(url, headersObj, "auto");
+      const dispatch = parsearDispatchUrl(url);
+      let cuerpo;
+      if (dispatch) {
+        const defaultBranch = await obtenerDefaultBranch(dispatch, headersObj);
+        cuerpo = armarCuerpoWebhook(dispatch, defaultBranch);
+      } else {
+        cuerpo = armarCuerpoWebhook(null);
+      }
+
+      const result = await sendWebhookRequest(url, headersObj, cuerpo);
       return { ok: true, result };
     } catch (error) {
       if (error instanceof getApplicationError()) throw error;
