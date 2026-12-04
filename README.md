@@ -2,7 +2,7 @@
 
 This plugin provides a convenient way to manage URL redirects within a dedicated collection type in Strapi, catering to the headless nature of the CMS. While it does not automatically handle redirects on the server side, it offers a structured endpoint from which frontend applications can fetch redirect rules and implement redirection logic as needed. This approach empowers developers and content managers to seamlessly integrate and manage redirect rules, enhancing SEO and user experience by leveraging the flexibility of Strapi's headless architecture.
 
-![Version](https://img.shields.io/badge/version-1.1.3-blue.svg?cacheSeconds=2592000)
+![Version](https://img.shields.io/badge/version-1.1.5-blue.svg?cacheSeconds=2592000)
 [![Documentation](https://img.shields.io/badge/documentation-yes-brightgreen.svg)](https://github.com/Webbist-dev/strapi-redirects/#readme)
 [![Maintenance](https://img.shields.io/badge/Maintained%3F-yes-green.svg)](https://github.com/Webbist-dev/strapi-redirects/graphs/commit-activity)
 [![License: MIT](https://img.shields.io/github/license/Webbist-dev/strapi-redirects)](https://github.com/Webbist-dev/strapi-redirects/blob/master/LICENSE)
@@ -46,9 +46,26 @@ module.exports = ({ env }) => ({
 
 You can import redirects in bulk by uploading a CSV file with `from`, `to`, and `type` headers. `from` must be a relative path (`/old`); `to` can be a relative path (`/new`) or an absolute `https://` URL for external redirects. In the `type` column use the HTTP code (`301`, `302`, `307`, `308`, `410`, `451`); an empty or unknown value falls back to `301`.
 
-## Webhook y despliegue (Tracendio)
+## Webhook y despliegue
 
-Redirects › Webhook solo pide **URL** y **headers** (token GitHub). No hay campo de rama: al ejecutar Revalidate el POST lleva `{ "ref": "auto" }` y el workflow del landing elige la rama por ambiente (DEV → `feature/*` más reciente, STG → `release/*` más reciente, PROD → `main`).
+Redirects › Webhook solo pide **URL** y **headers** (token GitHub). No hay campo de rama en el admin.
+
+Para una URL `workflow_dispatch` de GitHub, puedes configurar la ref con la que se inicia el workflow en `config/plugins.js` o `config/plugins.ts`:
+
+```js
+module.exports = ({ env }) => ({
+  redirects: {
+    enabled: true,
+    config: { workflowDispatchRef: env('REDIRECTS_GITHUB_WORKFLOW_REF', '') },
+  },
+});
+```
+
+En un ambiente que deba iniciar el workflow desde su propia rama, configura `REDIRECTS_GITHUB_WORKFLOW_REF` en el servidor de Strapi, por ejemplo `release/noviembre-2026` en STG. El plugin manda esa ref real y deja que el workflow aplique sus inputs por defecto. El workflow debe existir en la rama por defecto del repositorio y en la ref elegida. Actualiza la configuración de STG al promover una nueva release.
+
+Si `workflowDispatchRef` está vacío, el plugin obtiene `default_branch` de GitHub y manda `{ "ref": "<default_branch>", "inputs": { "ref": "auto" } }`. En este caso el workflow de esa rama debe declarar `inputs.ref`. GitHub exige una rama o tag existente en el `ref` exterior.
+
+Si la URL **no** es de dispatch de GitHub, el body sigue siendo `{ "ref": "auto" }` (comportamiento histórico).
 
 ## Example Usage with Next.js
 
@@ -92,6 +109,12 @@ Define your redirect types with clear descriptions, for instance:
 - permanent_redirect_308: Permanently moved to a new URL with the same method used.
 - gone_410: The resource is permanently removed and won't be available again.
 - unavailable_for_legal_reasons_451: Access to the resource is restricted due to legal reasons.
+
+## 1.1.5
+
+- **Ref por ambiente:** `workflowDispatchRef` permite iniciar el workflow desde la rama de STG con sus valores por defecto, antes de promover el workflow a producción.
+
+- **Dispatch de GitHub con rama por defecto:** si la URL del webhook es `…/actions/workflows/…/dispatches`, el plugin obtiene `default_branch` del repo y envía `{ ref: <default_branch>, inputs: { ref: "auto" } }`. Así GitHub acepta el `ref` (rama/tag real) y el workflow del landing sigue recibiendo `auto` por input. El workflow en la rama por defecto debe declarar `inputs.ref`; entradas no declaradas dan 422. Otras URLs de webhook siguen con `{ ref: "auto" }`.
 
 ## 1.1.4
 
