@@ -55,6 +55,13 @@ describe("parsearDispatchUrl", () => {
 });
 
 describe("armarCuerpoWebhook", () => {
+  it("con una rama de workflow configurada, usa los inputs por defecto de esa rama", () => {
+    assert.deepEqual(
+      armarCuerpoWebhook({ owner: "o", repo: "r" }, undefined, "release/noviembre-2026"),
+      { ref: "release/noviembre-2026" }
+    );
+  });
+
   it("sin dispatch (URL no github) → { ref: auto }", () => {
     assert.deepEqual(armarCuerpoWebhook(null), { ref: "auto" });
   });

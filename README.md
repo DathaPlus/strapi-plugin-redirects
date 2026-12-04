@@ -50,14 +50,20 @@ You can import redirects in bulk by uploading a CSV file with `from`, `to`, and 
 
 Redirects › Webhook solo pide **URL** y **headers** (token GitHub). No hay campo de rama en el admin.
 
-Si la URL es un `workflow_dispatch` de GitHub (`https://api.github.com/repos/{owner}/{repo}/actions/workflows/{workflow}/dispatches`), el plugin:
+Para una URL `workflow_dispatch` de GitHub, puedes configurar la ref con la que se inicia el workflow en `config/plugins.js` o `config/plugins.ts`:
 
-1. Hace GET a `https://api.github.com/repos/{owner}/{repo}` (mismos headers) y lee `default_branch`.
-2. Envía el POST con body `{ "ref": "<default_branch>", "inputs": { "ref": "auto" } }`.
+```js
+module.exports = ({ env }) => ({
+  redirects: {
+    enabled: true,
+    config: { workflowDispatchRef: env('REDIRECTS_GITHUB_WORKFLOW_REF', '') },
+  },
+});
+```
 
-GitHub exige que `ref` sea una rama o tag existente; `"auto"` ahí provoca 422. El valor `auto` va en `inputs.ref` para que el workflow del landing elija la rama por ambiente (DEV → `feature/*` más reciente, STG → `release/*` más reciente, PROD → `main`).
+En un ambiente que deba iniciar el workflow desde su propia rama, configura `REDIRECTS_GITHUB_WORKFLOW_REF` en el servidor de Strapi, por ejemplo `release/noviembre-2026` en STG. El plugin manda esa ref real y deja que el workflow aplique sus inputs por defecto. El workflow debe existir en la rama por defecto del repositorio y en la ref elegida. Actualiza la configuración de STG al promover una nueva release.
 
-El workflow en la **rama por defecto** del repo debe declarar `inputs.ref`. Las entradas no declaradas en el workflow dan 422.
+Si `workflowDispatchRef` está vacío, el plugin obtiene `default_branch` de GitHub y manda `{ "ref": "<default_branch>", "inputs": { "ref": "auto" } }`. En este caso el workflow de esa rama debe declarar `inputs.ref`. GitHub exige una rama o tag existente en el `ref` exterior.
 
 Si la URL **no** es de dispatch de GitHub, el body sigue siendo `{ "ref": "auto" }` (comportamiento histórico).
 
@@ -105,6 +111,8 @@ Define your redirect types with clear descriptions, for instance:
 - unavailable_for_legal_reasons_451: Access to the resource is restricted due to legal reasons.
 
 ## 1.1.5
+
+- **Ref por ambiente:** `workflowDispatchRef` permite iniciar el workflow desde la rama de STG con sus valores por defecto, antes de promover el workflow a producción.
 
 - **Dispatch de GitHub con rama por defecto:** si la URL del webhook es `…/actions/workflows/…/dispatches`, el plugin obtiene `default_branch` del repo y envía `{ ref: <default_branch>, inputs: { ref: "auto" } }`. Así GitHub acepta el `ref` (rama/tag real) y el workflow del landing sigue recibiendo `auto` por input. El workflow en la rama por defecto debe declarar `inputs.ref`; entradas no declaradas dan 422. Otras URLs de webhook siguen con `{ ref: "auto" }`.
 

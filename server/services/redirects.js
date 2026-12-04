@@ -1,3 +1,4 @@
+const pluginId = require('../helpers/pluginId');
 const { validateRedirect } = require('../helpers/redirectValidationHelper');
 const { enmascararHeaders, fusionarHeaders, validarUrlWebhook, mismoOrigen } = require('../helpers/webhookHeaders');
 const {
@@ -412,8 +413,11 @@ module.exports = ({ strapi }) => ({
       const dispatch = parsearDispatchUrl(url);
       let cuerpo;
       if (dispatch) {
-        const defaultBranch = await obtenerDefaultBranch(dispatch, headersObj);
-        cuerpo = armarCuerpoWebhook(dispatch, defaultBranch);
+        const workflowDispatchRef = strapi.plugin(pluginId).config('workflowDispatchRef').trim();
+        const defaultBranch = workflowDispatchRef
+          ? undefined
+          : await obtenerDefaultBranch(dispatch, headersObj);
+        cuerpo = armarCuerpoWebhook(dispatch, defaultBranch, workflowDispatchRef);
       } else {
         cuerpo = armarCuerpoWebhook(null);
       }

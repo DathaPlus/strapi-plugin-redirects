@@ -50,11 +50,15 @@ function parsearDispatchUrl(url) {
  *
  * @param {{ owner: string, repo: string } | null} dispatch resultado de parsearDispatchUrl
  * @param {string} [defaultBranch] rama por defecto (obligatoria si dispatch no es null)
+ * @param {string} [workflowDispatchRef] ref configurada en Strapi
  * @returns {{ ref: string, inputs?: { ref: string } }}
  */
-function armarCuerpoWebhook(dispatch, defaultBranch) {
+function armarCuerpoWebhook(dispatch, defaultBranch, workflowDispatchRef) {
   if (!dispatch) {
     return { ref: "auto" };
+  }
+  if (workflowDispatchRef) {
+    return { ref: workflowDispatchRef };
   }
   return {
     ref: defaultBranch,
